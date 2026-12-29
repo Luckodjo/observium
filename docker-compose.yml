@@ -1,0 +1,55 @@
+# Observium Community + MariaDB — home lab network monitoring.
+# Bring up:   docker compose pull && docker compose up -d
+# Web UI:     http://localhost:8668
+#
+# NOTE: there is no official Observium image. observiumcommunity/observium is the
+# widely used community build; it bundles Apache + PHP + the discovery/poller cron.
+
+services:
+  db:
+    image: mariadb:11
+    container_name: observium-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    command: --innodb-file-per-table=1 --lower-case-table-names=0
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [observium]
+
+  observium:
+    image: observiumcommunity/observium:latest
+    container_name: observium-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8668:80"                         # web UI -> http://localhost:8668
+    environment:
+      OBSERVIUM_DB_HOST: db
+      OBSERVIUM_DB_NAME: ${MYSQL_DATABASE}
+      OBSERVIUM_DB_USER: ${MYSQL_USER}
+      OBSERVIUM_DB_PASS: ${MYSQL_PASSWORD}
+      OBSERVIUM_ADMIN_USER: ${OBSERVIUM_ADMIN_USER}
+      OBSERVIUM_ADMIN_PASS: ${OBSERVIUM_ADMIN_PASS}
+      OBSERVIUM_BASE_URL: ${OBSERVIUM_BASE_URL}
+    volumes:
+      - app_rrd:/opt/observium/rrd        # graph data — KEEP this to preserve history
+      - ./data/logs:/opt/observium/logs
+    networks: [observium]
+
+volumes:
+  db_data:
+  app_rrd:
+
+networks:
+  observium:

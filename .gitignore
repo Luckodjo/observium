@@ -1,0 +1,7 @@
+# Secrets — never commit the real env file
+.env
+
+# Runtime data
+data/
+backup-*.sql
+backup-rrd/
